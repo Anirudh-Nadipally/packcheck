@@ -1,0 +1,37 @@
+{
+ "clip_vitb32": {
+  "catalog_1shot": {
+   "top1": 0.5083226632522407,
+   "top3": 0.7682458386683739
+  },
+  "photos_1shot_top1": {
+   "mean": 0.44839948783610756,
+   "std": 0.04302176696542893
+  },
+  "photos_5shot_top1": {
+   "mean": 0.6476312419974392,
+   "std": 0.02574101280026443
+  },
+  "photos_10shot_top1": {
+   "mean": 0.7019206145966709,
+   "std": 0.020088971736189697
+  },
+  "order_check": {
+   "tau": -0.065,
+   "prototype": "10 photos/SKU",
+   "clean_false_alarm": 0.06769537083125933,
+   "swap_caught": 0.4945825366475462,
+   "missing_caught": 1.0,
+   "n_orders": 4000
+  },
+  "order_check_strict_tau0": {
+   "clean_false_alarm": 0.8487903225806451,
+   "swap_caught": 0.9737003058103976,
+   "missing_caught": 1.0,
+   "n_orders": 4000
+  },
+  "ms_per_image_cpu_2threads_batched": 75.7,
+  "n_test_photos": 781,
+  "n_skus": 31
+ }
+}

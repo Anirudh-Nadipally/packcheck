@@ -1,0 +1,64 @@
+{
+ "backbone": "clip_vitb16 frozen + logistic regression",
+ "threshold_calibrated_on": "50% of test photos (stratified), metrics on the other 50%",
+ "C": 30,
+ "cv_top1_train": 0.958659217877095,
+ "test_top1": 0.8578745198463509,
+ "test_top3": 0.9859154929577465,
+ "n_test": 781,
+ "n_skus": 31,
+ "order": {
+  "target_fa_0.02": {
+   "threshold": 0.025,
+   "test_clean_order_false_alarm": 0.051,
+   "test_lookalike_swap_caught": 0.668
+  },
+  "target_fa_0.05": {
+   "threshold": 0.03,
+   "test_clean_order_false_alarm": 0.065,
+   "test_lookalike_swap_caught": 0.699
+  },
+  "target_fa_0.1": {
+   "threshold": 0.055,
+   "test_clean_order_false_alarm": 0.145,
+   "test_lookalike_swap_caught": 0.793
+  }
+ },
+ "top_confusions": [
+  [
+   [
+    "Alpro-Shelf-Soy-Milk",
+    "Alpro-Fresh-Soy-Milk"
+   ],
+   16
+  ],
+  [
+   [
+    "Alpro-Vanilla-Soyghurt",
+    "Alpro-Blueberry-Soyghurt"
+   ],
+   12
+  ],
+  [
+   [
+    "Bravo-Apple-Juice",
+    "Bravo-Orange-Juice"
+   ],
+   9
+  ],
+  [
+   [
+    "God-Morgon-Orange-Red-Grapefruit-Juice",
+    "God-Morgon-Red-Grapefruit-Juice"
+   ],
+   9
+  ],
+  [
+   [
+    "Alpro-Fresh-Soy-Milk",
+    "Alpro-Shelf-Soy-Milk"
+   ],
+   8
+  ]
+ ]
+}

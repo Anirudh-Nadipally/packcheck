@@ -1,0 +1,37 @@
+{
+ "dinov2_vits14": {
+  "catalog_1shot": {
+   "top1": 0.3201024327784891,
+   "top3": 0.587708066581306
+  },
+  "photos_1shot_top1": {
+   "mean": 0.276056338028169,
+   "std": 0.019156572813587753
+  },
+  "photos_5shot_top1": {
+   "mean": 0.40537772087067864,
+   "std": 0.007492311825007834
+  },
+  "photos_10shot_top1": {
+   "mean": 0.44737516005121636,
+   "std": 0.011526532583791969
+  },
+  "order_check": {
+   "tau": -0.1,
+   "prototype": "10 photos/SKU",
+   "clean_false_alarm": 0.1488302638128422,
+   "swap_caught": 0.4289356277884003,
+   "missing_caught": 1.0,
+   "n_orders": 4000
+  },
+  "order_check_strict_tau0": {
+   "clean_false_alarm": 0.9763104838709677,
+   "swap_caught": 0.9938837920489296,
+   "missing_caught": 1.0,
+   "n_orders": 4000
+  },
+  "ms_per_image_cpu_2threads_batched": 105.7,
+  "n_test_photos": 781,
+  "n_skus": 31
+ }
+}
