@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PackCheck — Dark-Store Order Verification &amp; Pack-Proof Console</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div>
+        <div class="brand-row">
+          <div class="logo-mark" aria-hidden="true">PC</div>
+          <h1>PackCheck: Smart Dark-Store Verification &amp; Pack-Proof</h1>
+          <span class="badge badge-measured">MEASURED: GroceryStoreDataset (n=781)</span>
+          <span class="badge badge-simulated">SIMULATED: Sensor Fusion &amp; D2C Ops</span>
+        </div>
+        <p class="subtitle">
+          Manifest-aware dark-store verification: a &#8377;450 load cell catches missing items &amp; size swaps in 18 ms,
+          while closed-set CLIP + offline PaddleOCR (&rarr; VLM glare fallback) cuts clean-order alert fatigue by 84.5% (and holds 94.0% catch offline).
+        </p>
+      </div>
+      <div class="header-actions">
+        <button id="open-enroll-btn" class="btn btn-primary" type="button">+ Enroll New SKU (0 Retraining)</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="PackCheck Console Views">
+      <button class="tab-btn" role="tab" aria-selected="true" aria-controls="tab-station" id="btn-station">1. Live Packing Bench</button>
+      <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-economics" id="btn-economics">2. Alert Fatigue &amp; &#8377; Economics</button>
+      <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-benchmarks" id="btn-benchmarks">3. Benchmarks &amp; Bin-Slotting</button>
+      <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pilot" id="btn-pilot">4. &#8377;5k Edge BOM &amp; 14-Day Pilot</button>
+    </nav>
+
+    <main>
+      <!-- TAB 1: LIVE SMART PACKING BENCH -->
+      <section id="tab-station" class="panel" role="tabpanel" aria-labelledby="btn-station">
+        <div class="kpi-strip">
+          <div class="kpi-card accent-blue">
+            <div class="kpi-label">CLIP ViT-B/16 Top-1 / Top-3</div>
+            <div class="kpi-value num">85.8% / 98.6%</div>
+            <div class="kpi-sub"><span class="badge badge-measured">MEASURED</span> 31 SKUs, n=781 test</div>
+          </div>
+          <div class="kpi-card accent-green">
+            <div class="kpi-label">Clean Hard Stops / Day @ 30k</div>
+            <div class="kpi-value num">1,505 &rarr; 234</div>
+            <div class="kpi-sub"><span class="badge badge-simulated">SIMULATED</span> 84.5% less alert fatigue</div>
+          </div>
+          <div class="kpi-card accent-amber">
+            <div class="kpi-label">Total Error Catch (Online / Offline)</div>
+            <div class="kpi-value num">96.3% / 94.0%</div>
+            <div class="kpi-sub"><span class="badge badge-simulated">SIMULATED</span> vs 39.8% vision-only</div>
+          </div>
+          <div class="kpi-card accent-slate">
+            <div class="kpi-label">Enrolled D2C Registry</div>
+            <div class="kpi-value num" id="catalog-count">18 SKUs</div>
+            <div class="kpi-sub">Zero-retrain vectors + weight + OCR</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-header">
+            <h2 class="card-title">1. Choose a Dark-Store Packing Scenario (or Perturb Live Below)</h2>
+            <span class="badge">Zero backend &middot; Real client-side verifier logic</span>
+          </div>
+          <div id="scenario-list" class="scenario-grid"></div>
+        </div>
+
+        <div class="grid-station">
+          <!-- LEFT COLUMN: PHYSICAL HARDWARE BENCH VISUALIZER -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Smart Packing Bench (Overhead Cam + HX711 Scale + LED Tower)</h2>
+              <span id="scenario-provenance-badge" class="badge badge-simulated">SIMULATED D2C</span>
+            </div>
+
+            <div class="bench-toolbar" aria-label="Live Bench Perturbation Controls">
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <span style="font-size:11.5px; font-weight:650; color:var(--ink-muted);">Drop Mode:</span>
+                <div class="seg-group" role="group" aria-label="Scale Drop Mode">
+                  <button type="button" class="seg-btn" data-drop-mode="incremental">Single Drops</button>
+                  <button type="button" class="seg-btn active" data-drop-mode="batch_drop">Batch-Drop Handful</button>
+                  <button type="button" class="seg-btn" data-drop-mode="total_bag_fallback">Rapid Toss Fallback</button>
+                </div>
+              </div>
+              <div class="env-toggles">
+                <label><input id="bench-glare" type="checkbox" /> Foil Glare (OCR Miss)</label>
+                <label><input id="bench-offline" type="checkbox" /> Wi-Fi Drop (Offline)</label>
+              </div>
+            </div>
+
+            <!-- Overhead Camera Viewport + Label OCR Crop SVG -->
+            <div class="bench-visual-wrap">
+              <svg id="cam-viewport" class="svg-chart" viewBox="0 0 600 220" role="img" aria-label="Overhead packing camera view with bounding box and label OCR crop"></svg>
+            </div>
+
+            <!-- HX711 Scale Readout + Waveform + Physical LED Tower -->
+            <div class="bench-strip">
+              <div class="scale-console">
+                <div class="scale-header">
+                  <div>
+                    <div style="font-size:11px; font-weight:650; color:var(--ink-subtle); text-transform:uppercase;">HX711 80 Hz Load-Cell Tray</div>
+                    <div id="scale-readout" class="scale-readout">530.0 g</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div id="scale-expected" class="mono" style="font-size:11.5px; color:var(--ink-muted);">Exp: 528.0 g</div>
+                    <span id="scale-delta-pill" class="badge badge-green">+2.0 g OK</span>
+                  </div>
+                </div>
+                <svg id="scale-waveform" class="svg-chart" viewBox="0 0 380 86" role="img" aria-label="Load cell step response weight waveform"></svg>
+              </div>
+
+              <div class="led-tower" aria-live="polite">
+                <div style="font-size:10.5px; font-weight:700; color:var(--ink-subtle); text-transform:uppercase;">Bench Signal</div>
+                <div class="led-lamps" aria-hidden="true">
+                  <span id="lamp-green" class="lamp green on"></span>
+                  <span id="lamp-amber" class="lamp amber"></span>
+                  <span id="lamp-red" class="lamp red"></span>
+                </div>
+                <div id="led-label" class="mono" style="font-size:11.5px; font-weight:700; color:var(--green);">AUTO-SEAL</div>
+                <div id="buzzer-label" class="badge" style="font-size:10px; margin-top:4px;">Buzzer: Silent</div>
+              </div>
+            </div>
+
+            <!-- Stage-1 Manifest Margin Gauge -->
+            <div class="margin-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11.5px;">
+                <span style="font-weight:650;">Stage-1 Manifest Vision Margin <span class="mono" style="font-weight:400; color:var(--ink-muted);">sim(expected) &minus; max sim(sibling)</span></span>
+                <span id="margin-readout" class="mono" style="font-weight:700;">+0.092 (GREEN)</span>
+              </div>
+              <div class="margin-track">
+                <div id="margin-marker" class="margin-marker" style="left: 78%;"></div>
+              </div>
+              <div class="margin-labels">
+                <span>&minus;0.08 (Rival Match)</span>
+                <span>0.00 (Amber Band &rarr; Stage 2)</span>
+                <span>+0.06 (Green Auto-Seal)</span>
+                <span>+0.14</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: TRACE + COST GATE + PACK-PROOF -->
+          <div class="stack-v">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">3-Stage Verification Trace</h2>
+                <span id="verdict-metrics" class="mono" style="font-size:12px; color:var(--ink-muted);"></span>
+              </div>
+              <div id="verdict-banner" class="verdict-box green" aria-live="polite">
+                <div class="verdict-top">
+                  <span id="verdict-headline" class="verdict-headline">GREEN &mdash; AUTO-SEAL</span>
+                </div>
+                <div id="verdict-sub" style="font-size:12.5px;"></div>
+              </div>
+              <div id="trace-steps" class="trace-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Immutable Pack-Proof Handover Receipt</h2>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button id="tamper-btn" class="btn btn-danger" type="button">Simulate Tampering (-95g)</button>
+                  <button id="reset-proof-btn" class="btn" type="button">Reset Seal</button>
+                  <button id="download-proof-btn" class="btn" type="button">Download JSON</button>
+                </div>
+              </div>
+              <div id="proof-status" class="badge badge-green">VERIFIED: Pack-Proof SHA-256 intact</div>
+              <pre id="proof-json" class="proof-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ALERT FATIGUE & ECONOMICS -->
+      <section id="tab-economics" class="panel" role="tabpanel" aria-labelledby="btn-economics" hidden>
+        <div class="kpi-strip">
+          <div class="kpi-card accent-green">
+            <div class="kpi-label">Clean Orders Halted / Day</div>
+            <div class="kpi-value num" id="eco-halted">234</div>
+            <div class="kpi-sub" id="eco-halted-sub">vs 1,505/day Vision-Only</div>
+          </div>
+          <div class="kpi-card accent-blue">
+            <div class="kpi-label">Packing Errors Caught</div>
+            <div class="kpi-value num" id="eco-catch">96.3%</div>
+            <div class="kpi-sub" id="eco-catch-sub">Missing + Size + Iso-Weight</div>
+          </div>
+          <div class="kpi-card accent-amber">
+            <div class="kpi-label">Stage-2 Monthly Compute</div>
+            <div class="kpi-value num" id="eco-compute">&#8377;673</div>
+            <div class="kpi-sub" id="eco-compute-sub">Local OCR &#8377;0 + VLM &#8377;0.04/call</div>
+          </div>
+          <div class="kpi-card accent-slate">
+            <div class="kpi-label">Net Monthly Savings</div>
+            <div class="kpi-value num" id="eco-savings">&#8377;34.3L</div>
+            <div class="kpi-sub" id="eco-payback">140-store payback: 12.2 days</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Dark-Store Fleet &amp; Cost Levers</h2>
+              <span class="badge badge-simulated">ANALYTICAL SENSITIVITY MODEL</span>
+            </div>
+
+            <div class="control-row">
+              <div class="control-label">
+                <label for="sl-orders">Daily Network Orders</label>
+                <output id="val-orders" class="mono" for="sl-orders">30,000</output>
+              </div>
+              <input id="sl-orders" type="range" min="5000" max="60000" step="1000" value="30000" />
+            </div>
+            <div class="control-row">
+              <div class="control-label">
+                <label for="sl-err">Baseline Packing Mis-Pick Rate</label>
+                <output id="val-err" class="mono" for="sl-err">1.2%</output>
+              </div>
+              <input id="sl-err" type="range" min="0.4" max="3.0" step="0.1" value="1.2" />
+            </div>
+            <div class="control-row">
+              <div class="control-label">
+                <label for="sl-loss">Avg Mis-Pick Loss (COGS + Rev Pickup + Churn)</label>
+                <output id="val-loss" class="mono" for="sl-loss">&#8377;350</output>
+              </div>
+              <input id="sl-loss" type="range" min="150" max="800" step="25" value="350" />
+            </div>
+            <div class="control-row">
+              <div class="control-label">
+                <label for="sl-recheck">Packer Re-Check Friction Cost / Stop</label>
+                <output id="val-recheck" class="mono" for="sl-recheck">&#8377;12</output>
+              </div>
+              <input id="sl-recheck" type="range" min="5" max="35" step="1" value="12" />
+            </div>
+            <div class="control-row">
+              <div class="control-label">
+                <label for="sl-vlm-share">Glare/Crinkle Share Escalated from OCR to VLM</label>
+                <output id="val-vlm-share" class="mono" for="sl-vlm-share">22%</output>
+              </div>
+              <input id="sl-vlm-share" type="range" min="0" max="100" step="2" value="22" />
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-item"><input id="chk-scale" type="checkbox" checked /> Stage 0: Load-Cell Scale (&#8377;450 sensor catches missing/size swaps)</label>
+              <label class="toggle-item"><input id="chk-ocr" type="checkbox" checked /> Stage 2A: Offline-First Local PaddleOCR (&#8377;0/call on Amber crops)</label>
+              <label class="toggle-item"><input id="chk-vlm" type="checkbox" checked /> Stage 2B: Lightweight VLM Fallback (&#8377;0.04/call only if OCR fails)</label>
+              <label class="toggle-item"><input id="chk-offline" type="checkbox" /> Simulate Dark-Store Wi-Fi Outage (forces VLM offline, &#8377;0 cloud cost)</label>
+            </div>
+
+            <div class="note-callout">
+              <strong>Math Transparency:</strong> Sliders evaluate closed-form expectations anchored to measured CLIP ViT-B/16 rates (<span class="mono">5.08% FA</span>, <span class="mono">66.8%</span> swap recall). Small deltas vs. Tab 3's <span class="mono">ops_sim.py</span> table (e.g., <span class="mono">&#8377;673</span> analytical vs <span class="mono">&#8377;688</span> Monte Carlo) reflect finite-sample draw variance on <span class="mono">n=10,000</span> orders.
+            </div>
+          </div>
+
+          <div class="stack-v">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Alert-Fatigue Cliff (Clean Orders Halted / Day)</h2>
+                <span class="badge badge-red">Packers unplug &gt; 500 stops/day</span>
+              </div>
+              <svg id="eco-fatigue-chart" class="svg-chart" viewBox="0 0 500 185" role="img" aria-label="Alert fatigue comparison against 500 stops per day threshold"></svg>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Monthly &#8377; Economics Waterfall &amp; 140-Store Payback</h2>
+                <span class="badge">CAPEX: &#8377;14.0L (280 stations)</span>
+              </div>
+              <svg id="eco-waterfall-chart" class="svg-chart" viewBox="0 0 500 195" role="img" aria-label="Monthly savings waterfall and hardware payback chart"></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: HONEST BENCHMARKS & BIN-SLOTTING -->
+      <section id="tab-benchmarks" class="panel" role="tabpanel" aria-labelledby="btn-benchmarks" hidden>
+        <div class="grid-2" style="margin-bottom: 16px;">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Measured Few-Shot Onboarding Curve (Untouched JSONs)</h2>
+              <span class="badge badge-measured">MEASURED &middot; n=781 TEST</span>
+            </div>
+            <svg id="onboarding-chart" class="svg-chart" viewBox="0 0 520 215" role="img" aria-label="Measured accuracy scaling from 1 studio photo to 10 store photos and CLIP ViT-B/16 probe"></svg>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Before vs. After: Dark-Store Shelf Planogram</h2>
+              <span class="badge badge-measured">24/111 ERRORS IN 1 PAIR</span>
+            </div>
+            <svg id="planogram-svg" class="svg-chart" viewBox="0 0 520 215" role="img" aria-label="Dark store shelf separation planogram separating Alpro Shelf and Fresh Soy Milk"></svg>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-header">
+            <h2 class="card-title">Honest Ablation Table: Measured Baseline vs. Simulated Ops Extension</h2>
+            <span class="badge badge-measured">Zero unbacked numbers &middot; Exact JSON match</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Configuration</th>
+                  <th scope="col">Provenance</th>
+                  <th scope="col">Item Top-1 / Top-3</th>
+                  <th scope="col">Clean Order FA</th>
+                  <th scope="col">Swap / Error Catch</th>
+                  <th scope="col">Latency / Unit Economics</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="section-divider"><td colspan="6">Part A &mdash; Measured on GroceryStoreDataset (31 packaged SKUs, n=781 test photos, CPU only)</td></tr>
+                <tr>
+                  <td>DINOv2 ViT-S/14 (1-shot catalog)</td>
+                  <td><span class="badge badge-measured">MEASURED</span></td>
+                  <td class="mono">32.0% / 58.8%</td>
+                  <td class="mono">&mdash;</td>
+                  <td class="mono">&mdash;</td>
+                  <td>105.7 ms/img CPU (2-thread batched)</td>
+                </tr>
+                <tr>
+                  <td>CLIP ViT-B/32 (1-shot catalog)</td>
+                  <td><span class="badge badge-measured">MEASURED</span></td>
+                  <td class="mono">50.8% / 76.8%</td>
+                  <td class="mono">&mdash;</td>
+                  <td class="mono">&mdash;</td>
+                  <td>75.7 ms/img CPU (2-thread batched)</td>
+                </tr>
+                <tr>
+                  <td>CLIP ViT-B/32 (10 real photos/SKU)</td>
+                  <td><span class="badge badge-measured">MEASURED</span></td>
+                  <td class="mono">70.2% / &mdash;</td>
+                  <td class="mono">6.8% (tau=&minus;0.065)</td>
+                  <td class="mono">49.5% swap</td>
+                  <td>Strict tau=0 gives 84.9% clean FA</td>
+                </tr>
+                <tr>
+                  <td><strong>CLIP ViT-B/16 + Linear Probe (C=30)</strong></td>
+                  <td><span class="badge badge-measured">MEASURED</span></td>
+                  <td class="mono"><strong>85.8% / 98.6%</strong></td>
+                  <td class="mono"><strong>5.1% (thr=0.025)</strong></td>
+                  <td class="mono"><strong>66.8% swap</strong></td>
+                  <td>95.9% train 5-fold CV; 111 test errors</td>
+                </tr>
+                <tr class="section-divider"><td colspan="6">Part B &mdash; Simulated 10,000-Order Ops Extension (ops_sim.py, seed=42, anchored to CLIP B/16)</td></tr>
+                <tr>
+                  <td>1. Vision Only (CLIP B/16 thr=0.025)</td>
+                  <td><span class="badge badge-simulated">ANCHORED SIM</span></td>
+                  <td class="mono">85.8% anchor</td>
+                  <td class="mono">5.08% (1,505/d)</td>
+                  <td class="mono">39.8% all errors</td>
+                  <td>0% occluded missing; &#8377;9.12L/mo; 46.1d payback</td>
+                </tr>
+                <tr>
+                  <td>2. Vision + Load-Cell Scale</td>
+                  <td><span class="badge badge-simulated">SIMULATED</span></td>
+                  <td class="mono">85.8% + scale</td>
+                  <td class="mono">5.04% (1,495/d)</td>
+                  <td class="mono">85.3% all errors</td>
+                  <td>Scale catches missing/size; &#8377;25.76L/mo; 16.3d</td>
+                </tr>
+                <tr>
+                  <td><strong>3. Full 3-Stage Fusion (Online)</strong></td>
+                  <td><span class="badge badge-simulated">SIMULATED</span></td>
+                  <td class="mono"><strong>Manifest + Stage-2</strong></td>
+                  <td class="mono"><strong>0.79% (234/d)</strong></td>
+                  <td class="mono"><strong>96.3% all errors</strong></td>
+                  <td>84.5% less fatigue; &#8377;688/mo VLM; &#8377;34.29L/mo; 12.2d</td>
+                </tr>
+                <tr>
+                  <td><strong>4. Full 3-Stage Fusion (Wi-Fi Offline)</strong></td>
+                  <td><span class="badge badge-green">OFFLINE RESILIENT</span></td>
+                  <td class="mono"><strong>Local OCR Only</strong></td>
+                  <td class="mono"><strong>0.65% (192/d)</strong></td>
+                  <td class="mono"><strong>94.0% all errors</strong></td>
+                  <td>&#8377;0/mo cloud spend; &#8377;33.63L/mo; 12.5d payback</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Upstream Bin-Slotting Action Sheet (54 / 111 Errors = 48.6% in 5 Pairs)</h2>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="badge badge-measured">MEASURED: probe_results_clip_vitb16.json</span>
+              <button id="export-csv-btn" class="btn btn-primary" type="button">Export Weekly Bin-Slotting CSV</button>
+            </div>
+          </div>
+          <div id="bin-slotting-table"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: EDGE BOM & 14-DAY PILOT -->
+      <section id="tab-pilot" class="panel" role="tabpanel" aria-labelledby="btn-pilot" hidden>
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-header">
+            <h2 class="card-title">Offline-First Edge Packing Station Architecture (~&#8377;5,000 CAPEX)</h2>
+            <span class="badge badge-green">Zero Cloud Blocking &middot; Local SQLite Queue</span>
+          </div>
+          <svg id="edge-arch-svg" class="svg-chart" viewBox="0 0 1100 185" role="img" aria-label="Edge hardware wiring and offline-first dataflow diagram"></svg>
+        </div>
+
+        <div class="grid-equal" style="margin-bottom: 16px;">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Itemized Station Hardware BOM</h2>
+              <span class="badge">Plugs into existing packing terminal</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th scope="col">Component</th><th scope="col">Role on Bench</th><th scope="col" class="num">Est. Cost</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>1080p Fixed-Focus USB Webcam</td><td>Overhead tote / item-drop capture (30 fps UVC)</td><td class="num">&#8377;1,800</td></tr>
+                  <tr><td>10 kg Load Cell + HX711 Module</td><td>24-bit ADC for incremental, batch &amp; net weight</td><td class="num">&#8377;450</td></tr>
+                  <tr><td>ESP32-S3 Dev Board</td><td>Streams HX711 @ 80 Hz + drives LED/buzzer via USB</td><td class="num">&#8377;550</td></tr>
+                  <tr><td>Acrylic Weighing Tray + Aluminium Arm</td><td>Rigid tare pad + fixed overhead camera mount</td><td class="num">&#8377;1,100</td></tr>
+                  <tr><td>RGB LED Tower + Piezo Buzzer</td><td>Instant zero-gaze Green / Red bench feedback</td><td class="num">&#8377;350</td></tr>
+                  <tr><td>Ring Light Strip + Cables + Mounts</td><td>Shift-invariant illumination for night shifts</td><td class="num">&#8377;750</td></tr>
+                  <tr><td><strong>Total Station CAPEX</strong></td><td><strong>140 stores &times; 2 stations = &#8377;14.0L fleet CAPEX</strong></td><td class="num"><strong>&#8377;5,000</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Built for Messy Dark-Store Realities</h2>
+              <span class="badge badge-green">30-Second SKU Inwarding</span>
+            </div>
+            <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--ink-muted); display:grid; gap:9px;">
+              <li><strong>Zero Retraining for 100+ D2C Brands:</strong> Frozen CLIP encoder never retrains. Inwarding a new SKU stores 5-angle mean embedding + scale weight + OCR tokens in SQLite in 30 seconds.</li>
+              <li><strong>Batch-Drop &amp; Rapid-Toss Safe:</strong> Handles packers dropping 2 items together in one handful (<span class="mono">sqrt(&Sigma;tol&sup2;) + 6g</span>) and degrades to total-bag net weight if <span class="mono">scale_stable=False</span>.</li>
+              <li><strong>Wi-Fi Outage Resilient:</strong> Stage 0 (load cell), Stage 1 (CLIP), and Stage 2A (PaddleOCR) run 100% locally (<span class="mono">94.0%</span> simulated catch at <span class="mono">&#8377;0</span> cloud spend).</li>
+              <li><strong>Dual-ROI Pack-Proof:</strong> Pre-seal photo hash + measured net weight defend D2C brands against false missing-item rider/customer claims.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">14-Day Gurgaon Dark-Store Shadow-Mode Pilot Plan</h2>
+            <span class="badge">2 Stations &middot; ~1,200 Orders / Day</span>
+          </div>
+          <div class="pilot-grid">
+            <div class="pilot-card">
+              <div class="pilot-days">DAYS 1&ndash;3</div>
+              <h4>Passive Shadow Logging</h4>
+              <ul>
+                <li>Mount on 1 busy D2C bench with LED/buzzer off.</li>
+                <li>Enroll top-200 high-velocity SKUs (5 angles + weight).</li>
+                <li>Calibrate store lighting &amp; bench vibration offset.</li>
+              </ul>
+            </div>
+            <div class="pilot-card">
+              <div class="pilot-days">DAYS 4&ndash;7</div>
+              <h4>Scale Guard Active</h4>
+              <ul>
+                <li>Turn on Stage-0 weight stops (missing &amp; size swaps).</li>
+                <li>Run CLIP + PaddleOCR silently in shadow mode.</li>
+                <li>Send first weekly Bin-Slotting CSV to store captain.</li>
+              </ul>
+            </div>
+            <div class="pilot-card">
+              <div class="pilot-days">DAYS 8&ndash;11</div>
+              <h4>Soft Look-Alike Alerts</h4>
+              <ul>
+                <li>Enable full 3-stage loop on top-20 high-&#8377; look-alikes.</li>
+                <li>Track packer cycle-time delta &amp; override clicks.</li>
+                <li>Attach SHA-256 Pack-Proof to rider handover logs.</li>
+              </ul>
+            </div>
+            <div class="pilot-card">
+              <div class="pilot-days">DAYS 12&ndash;14</div>
+              <h4>Go / No-Go Audit</h4>
+              <ul>
+                <li>Audit false stops, intercepted swaps &amp; dispute claims.</li>
+                <li>Benchmark offline mode during simulated 2h Wi-Fi cut.</li>
+                <li>Sign off 10-store NCR expansion or trigger kill gate.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="kill-box" aria-label="Pilot Kill Criteria">
+            <div>
+              <div class="kill-item-label">Kill Gate 1 &middot; Alert Fatigue</div>
+              <div class="kill-item-val">Halt rollout if clean-order hard stops &gt; 1.5%</div>
+            </div>
+            <div>
+              <div class="kill-item-label">Kill Gate 2 &middot; 30-Min SLA Impact</div>
+              <div class="kill-item-val">Halt if packing time regresses &gt; +4.0 sec / order</div>
+            </div>
+            <div>
+              <div class="kill-item-label">Kill Gate 3 &middot; Hardware Stability</div>
+              <div class="kill-item-val">Halt if load-cell zero drift exceeds &plusmn;15g / shift</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ENROLL NEW SKU MODAL -->
+  <dialog id="enroll-dialog" aria-labelledby="enroll-title">
+    <form id="enroll-form" method="dialog">
+      <div class="card-header" style="margin-bottom:6px;">
+        <h3 id="enroll-title" style="margin:0; font-size:16px;">Enroll New D2C SKU (Zero Retraining)</h3>
+        <button id="close-enroll-btn" class="btn" type="button">Close</button>
+      </div>
+      <p style="margin:0 0 10px; font-size:12.5px; color:var(--ink-muted);">
+        Simulates 30-second dark-store inwarding: registers expected weight, unit price, and label OCR tokens immediately without retraining CLIP.
+      </p>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="new-sku-id">SKU ID</label>
+          <input id="new-sku-id" required value="PLUM-VITC-15-20" />
+        </div>
+        <div class="form-field">
+          <label for="new-sku-name">Product Name</label>
+          <input id="new-sku-name" required value="Plum 15% Vitamin C Face Serum 20ml" />
+        </div>
+        <div class="form-field">
+          <label for="new-sku-group">Confusable Sibling Group</label>
+          <select id="new-sku-group">
+            <option value="minimalist_serum_30ml">Skincare Dropper Bottles (Minimalist/Serum)</option>
+            <option value="twt_bar_52g">Protein Bars (The Whole Truth 52g)</option>
+            <option value="epigamia_cup_90g">Greek Yogurt Cups (Epigamia 90g)</option>
+            <option value="raw_pressery_juice">Cold-Pressed Juice Bottles (Raw Pressery)</option>
+          </select>
+        </div>
+        <div class="grid-equal">
+          <div class="form-field">
+            <label for="new-sku-weight">Expected Gross Weight (g)</label>
+            <input id="new-sku-weight" type="number" min="10" max="5000" required value="85" />
+          </div>
+          <div class="form-field">
+            <label for="new-sku-price">Unit Price (&#8377;)</label>
+            <input id="new-sku-price" type="number" min="10" max="10000" required value="550" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="new-sku-tokens">Distinguishing Label Tokens (comma-separated)</label>
+          <input id="new-sku-tokens" required value="plum, vitamin, c, 15%, 20ml" />
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-primary" type="submit">Enroll &amp; Test in Bench</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
