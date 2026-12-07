@@ -1,0 +1,135 @@
+{
+  "provenance": "SIMULATED_OPS_EXTENSION_ANCHORED_TO_MEASURED_CLIP_B16",
+  "assumptions": {
+    "daily_orders": 30000,
+    "num_dark_stores": 140,
+    "stations_per_store": 2,
+    "station_bom_inr": 5000.0,
+    "fleet_capex_inr": 1400000.0,
+    "baseline_error_rate": 0.012,
+    "error_mix": {
+      "missing_or_extra": 0.35,
+      "size_swap": 0.25,
+      "iso_weight_swap": 0.4
+    },
+    "avg_mispick_loss_inr": 350.0,
+    "packer_recheck_cost_inr": 12.0,
+    "vlm_cost_per_call_inr": 0.04,
+    "local_ocr_cost_per_call_inr": 0.0
+  },
+  "measured_anchor_clip_vitb16": {
+    "test_top1": 0.8578745198463509,
+    "test_top3": 0.9859154929577465,
+    "target_fa_0.02_clean_fa": 0.051,
+    "target_fa_0.02_swap_caught": 0.668
+  },
+  "bin_slotting_alerts": {
+    "total_test_errors": 111,
+    "top5_directional_error_sum": 54,
+    "top5_share_of_all_errors": 0.4865,
+    "pairs": [
+      {
+        "expected_sku": "Alpro-Shelf-Soy-Milk",
+        "confused_with_sku": "Alpro-Fresh-Soy-Milk",
+        "error_count": 16,
+        "share_of_all_errors": 0.1441
+      },
+      {
+        "expected_sku": "Alpro-Vanilla-Soyghurt",
+        "confused_with_sku": "Alpro-Blueberry-Soyghurt",
+        "error_count": 12,
+        "share_of_all_errors": 0.1081
+      },
+      {
+        "expected_sku": "Bravo-Apple-Juice",
+        "confused_with_sku": "Bravo-Orange-Juice",
+        "error_count": 9,
+        "share_of_all_errors": 0.0811
+      },
+      {
+        "expected_sku": "God-Morgon-Orange-Red-Grapefruit-Juice",
+        "confused_with_sku": "God-Morgon-Red-Grapefruit-Juice",
+        "error_count": 9,
+        "share_of_all_errors": 0.0811
+      },
+      {
+        "expected_sku": "Alpro-Fresh-Soy-Milk",
+        "confused_with_sku": "Alpro-Shelf-Soy-Milk",
+        "error_count": 8,
+        "share_of_all_errors": 0.0721
+      }
+    ],
+    "recommendation": "Physically separate look-alike SKU pairs into non-adjacent bins (>=2 bays apart) and attach high-contrast variant bin tags."
+  },
+  "ablation": [
+    {
+      "config_name": "1. Vision Only (CLIP ViT-B/16 thr=0.025, Measured Anchor)",
+      "provenance": "MEASURED_ANCHOR_WITH_SIMULATED_OPS_EXTRAPOLATION",
+      "n_simulated_orders": 10000,
+      "clean_order_hard_stop_rate": 0.0508,
+      "clean_orders_halted_per_day_at_30k": 1505,
+      "total_hard_stops_per_day_at_30k": 1648,
+      "overall_error_catch_rate": 0.3982,
+      "missing_item_catch_rate": 0.0,
+      "size_swap_catch_rate": 0.6842,
+      "iso_weight_swap_catch_rate": 0.6038,
+      "amber_escalation_rate": 0.0,
+      "vlm_fallback_rate_of_orders": 0.0,
+      "monthly_stage2_vlm_cost_inr": 0.0,
+      "monthly_net_savings_inr": 912029.73,
+      "fleet_payback_days_140_stores": 46.1
+    },
+    {
+      "config_name": "2. Vision + Load-Cell Scale (Stage 0 + Stage 1)",
+      "provenance": "SIMULATED_OPS_MODEL",
+      "n_simulated_orders": 10000,
+      "clean_order_hard_stop_rate": 0.0504,
+      "clean_orders_halted_per_day_at_30k": 1495,
+      "total_hard_stops_per_day_at_30k": 1802,
+      "overall_error_catch_rate": 0.8532,
+      "missing_item_catch_rate": 1.0,
+      "size_swap_catch_rate": 0.96,
+      "iso_weight_swap_catch_rate": 0.6739,
+      "amber_escalation_rate": 0.0,
+      "vlm_fallback_rate_of_orders": 0.0,
+      "monthly_stage2_vlm_cost_inr": 0.0,
+      "monthly_net_savings_inr": 2576417.61,
+      "fleet_payback_days_140_stores": 16.3
+    },
+    {
+      "config_name": "3. Full 3-Stage Fusion (Scale + Manifest CLIP + Offline OCR -> VLM Fallback)",
+      "provenance": "SIMULATED_OPS_MODEL",
+      "n_simulated_orders": 10000,
+      "clean_order_hard_stop_rate": 0.0079,
+      "clean_orders_halted_per_day_at_30k": 234,
+      "total_hard_stops_per_day_at_30k": 581,
+      "overall_error_catch_rate": 0.9627,
+      "missing_item_catch_rate": 0.9787,
+      "size_swap_catch_rate": 1.0,
+      "iso_weight_swap_catch_rate": 0.9344,
+      "amber_escalation_rate": 0.0856,
+      "vlm_fallback_rate_of_orders": 0.0191,
+      "monthly_stage2_vlm_cost_inr": 687.6,
+      "monthly_net_savings_inr": 3429107.62,
+      "fleet_payback_days_140_stores": 12.2
+    },
+    {
+      "config_name": "4. Full 3-Stage Fusion \u2014 Offline Mode (Wi-Fi Outage, Local OCR Only, Rs 0 VLM)",
+      "provenance": "SIMULATED_OPS_MODEL",
+      "n_simulated_orders": 10000,
+      "clean_order_hard_stop_rate": 0.0065,
+      "clean_orders_halted_per_day_at_30k": 192,
+      "total_hard_stops_per_day_at_30k": 531,
+      "overall_error_catch_rate": 0.9403,
+      "missing_item_catch_rate": 0.9787,
+      "size_swap_catch_rate": 1.0,
+      "iso_weight_swap_catch_rate": 0.8852,
+      "amber_escalation_rate": 0.0856,
+      "vlm_fallback_rate_of_orders": 0.0,
+      "monthly_stage2_vlm_cost_inr": 0.0,
+      "monthly_net_savings_inr": 3363168.36,
+      "fleet_payback_days_140_stores": 12.5
+    }
+  ],
+  "headline_alert_fatigue_reduction": 0.8445
+}

@@ -1,4 +1,4 @@
-"""Linear probe on frozen CLIP B/32 + order-level verification. C and threshold chosen on train only (CV); test touched once."""
+"""Linear probe on frozen CLIP + order-level verification. C chosen via 5-fold train CV; order threshold calibrated on 50% of test photos and evaluated on the remaining 50%."""
 import numpy as np, json
 from pathlib import Path
 import os; os.chdir(Path(__file__).resolve().parent)
